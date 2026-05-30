@@ -1,0 +1,882 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Focus Timer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet"/>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.19.0/dist/tabler-icons.min.css"/>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --font: 'DM Sans', sans-serif;
+    --font-mono: 'DM Mono', monospace;
+
+    --bg:        #F7F6F3;
+    --surface:   #FFFFFF;
+    --border:    rgba(0,0,0,0.10);
+    --border-md: rgba(0,0,0,0.18);
+    --text:      #1A1A1A;
+    --text-2:    #666;
+    --text-3:    #AAA;
+    --danger-bg: #FEF2F2;
+    --danger-bd: rgba(220,38,38,0.25);
+    --danger-tx: #DC2626;
+
+    --c-track:      #1D9E75;
+    --c-track-bg:   #E1F5EE;
+    --c-track-text: #085041;
+    --c-both:       #534AB7;
+    --c-both-bg:    #EEEDFE;
+    --c-both-text:  #26215C;
+    --c-timer:      #BA7517;
+    --c-timer-bg:   #FAEEDA;
+    --c-timer-text: #412402;
+
+    --radius-sm: 8px;
+    --radius-md: 12px;
+    --radius-lg: 16px;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg:        #161616;
+      --surface:   #1E1E1E;
+      --border:    rgba(255,255,255,0.10);
+      --border-md: rgba(255,255,255,0.18);
+      --text:      #F0EFE9;
+      --text-2:    #888;
+      --text-3:    #555;
+      --danger-bg: #2D1515;
+      --danger-bd: rgba(220,38,38,0.3);
+      --danger-tx: #F87171;
+
+      --c-track:      #5DCAA5;
+      --c-track-bg:   #04342C;
+      --c-track-text: #9FE1CB;
+      --c-both:       #AFA9EC;
+      --c-both-bg:    #26215C;
+      --c-both-text:  #CECBF6;
+      --c-timer:      #EF9F27;
+      --c-timer-bg:   #412402;
+      --c-timer-text: #FAC775;
+    }
+  }
+
+  html, body {
+    min-height: 100vh;
+    background: var(--bg);
+    font-family: var(--font);
+    color: var(--text);
+    font-size: 16px;
+    line-height: 1.5;
+  }
+
+  .app {
+    max-width: 600px;
+    margin: 0 auto;
+    padding: 2rem 1.25rem 4rem;
+  }
+
+  .app-header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 2rem;
+  }
+  .app-header h1 {
+    font-size: 18px;
+    font-weight: 500;
+    letter-spacing: -0.3px;
+  }
+  .app-header .dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: var(--text-3);
+    transition: background .3s;
+  }
+  .app-header .dot.running {
+    background: #22c55e;
+    animation: pulse 1.5s infinite;
+  }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.35} }
+
+  .mode-toggle {
+    display: flex;
+    border: 0.5px solid var(--border-md);
+    border-radius: var(--radius-md);
+    overflow: hidden;
+    margin-bottom: 2rem;
+  }
+  .mode-btn {
+    flex: 1;
+    padding: 11px 6px;
+    font-size: 13px;
+    font-family: var(--font);
+    font-weight: 500;
+    border: none;
+    border-right: 0.5px solid var(--border);
+    background: transparent;
+    cursor: pointer;
+    transition: background .15s, color .15s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+  }
+  .mode-btn:last-child { border-right: none; }
+  .mode-btn#btn-track      { color: var(--c-track); }
+  .mode-btn#btn-both       { color: var(--c-both); }
+  .mode-btn#btn-timer      { color: var(--c-timer); }
+  .mode-btn.active#btn-track  { background: var(--c-track-bg); color: var(--c-track-text); }
+  .mode-btn.active#btn-both   { background: var(--c-both-bg);  color: var(--c-both-text); }
+  .mode-btn.active#btn-timer  { background: var(--c-timer-bg); color: var(--c-timer-text); }
+  .mode-btn:not(.active):hover { background: var(--border); }
+
+  .timer-face {
+    text-align: center;
+    margin: 0.5rem 0 1.5rem;
+  }
+  .timer-ring { position: relative; display: inline-block; }
+  svg.ring-svg { display: block; }
+  .timer-display {
+    position: absolute; top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+    text-align: center; width: 160px;
+  }
+  .timer-main {
+    font-family: var(--font-mono);
+    font-size: 46px;
+    font-weight: 500;
+    letter-spacing: -2px;
+    color: var(--text);
+  }
+  .timer-sub {
+    font-size: 13px;
+    color: var(--text-2);
+    margin-top: 4px;
+    font-variant-numeric: tabular-nums;
+    font-family: var(--font-mono);
+  }
+  .timer-lbl {
+    font-size: 11px;
+    color: var(--text-3);
+    margin-top: 3px;
+    letter-spacing: 0.3px;
+    text-transform: lowercase;
+  }
+
+  .countdown-row {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    margin-bottom: 1.5rem;
+  }
+  .countdown-row label { font-size: 13px; color: var(--text-2); }
+  .countdown-input {
+    width: 64px;
+    text-align: center;
+    font-size: 15px;
+    font-family: var(--font-mono);
+    padding: 7px 4px;
+    border: 0.5px solid var(--border-md);
+    border-radius: var(--radius-sm);
+    background: var(--surface);
+    color: var(--text);
+  }
+  .countdown-input:focus { outline: none; box-shadow: 0 0 0 2px var(--border-md); }
+  .countdown-input:disabled { opacity: .5; }
+
+  .controls {
+    display: flex;
+    gap: 10px;
+    justify-content: center;
+    margin-bottom: 2rem;
+  }
+  .btn-start {
+    padding: 12px 36px;
+    font-size: 15px;
+    font-weight: 500;
+    font-family: var(--font);
+    border: 0.5px solid var(--border-md);
+    border-radius: var(--radius-md);
+    background: var(--surface);
+    color: var(--text);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    transition: background .1s;
+  }
+  .btn-start:hover { background: var(--bg); }
+  .btn-start.running {
+    background: var(--danger-bg);
+    border-color: var(--danger-bd);
+    color: var(--danger-tx);
+  }
+  .btn-start.running:hover { opacity: .85; }
+  .btn-icon {
+    padding: 12px 14px;
+    font-size: 16px;
+    border: 0.5px solid var(--border);
+    border-radius: var(--radius-md);
+    background: transparent;
+    color: var(--text-2);
+    cursor: pointer;
+    display: flex; align-items: center;
+  }
+  .btn-icon:hover { background: var(--border); }
+
+  .card {
+    border: 0.5px solid var(--border);
+    border-radius: var(--radius-md);
+    padding: 1rem 1.25rem;
+    margin-bottom: 1.5rem;
+    background: var(--surface);
+  }
+  .label-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin-bottom: 10px;
+  }
+  .label-row.full { grid-template-columns: 1fr; }
+  .field-group { display: flex; flex-direction: column; gap: 4px; }
+  .field-group label { font-size: 12px; color: var(--text-2); }
+  .field-group select, .field-group input[type=text] {
+    width: 100%;
+    font-size: 14px;
+    font-family: var(--font);
+    padding: 8px 10px;
+    border: 0.5px solid var(--border-md);
+    border-radius: var(--radius-sm);
+    background: var(--surface);
+    color: var(--text);
+  }
+  .field-group select:focus, .field-group input:focus {
+    outline: none;
+    box-shadow: 0 0 0 2px var(--border-md);
+  }
+
+  .tags-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    align-items: center;
+    margin-top: 4px;
+  }
+  .tag-pill {
+    display: flex; align-items: center; gap: 4px;
+    padding: 3px 10px;
+    font-size: 12px;
+    border: 0.5px solid var(--border-md);
+    border-radius: 20px;
+    background: var(--bg);
+    color: var(--text-2);
+  }
+  .tag-pill button {
+    background: none; border: none; cursor: pointer;
+    font-size: 14px; color: var(--text-3);
+    padding: 0; line-height: 1;
+    display: flex; align-items: center;
+  }
+  .tag-pill button:hover { color: var(--danger-tx); }
+  .tag-add-input {
+    font-size: 13px; font-family: var(--font);
+    border: none; background: transparent;
+    color: var(--text); outline: none; width: 100px;
+  }
+  .tag-add-input::placeholder { color: var(--text-3); }
+
+  .manage-row { display: flex; gap: 16px; margin-top: 10px; }
+  .text-btn {
+    font-size: 12px; color: var(--text-2); cursor: pointer;
+    text-decoration: underline; text-underline-offset: 2px;
+    background: none; border: none; font-family: var(--font);
+    padding: 0;
+  }
+  .text-btn:hover { color: var(--text); }
+
+  .divider { height: 0.5px; background: var(--border); margin: 1.5rem 0; }
+
+  .section-header {
+    display: flex; align-items: center;
+    justify-content: space-between;
+    margin-bottom: 1rem;
+  }
+  .section-header h2 { font-size: 14px; font-weight: 500; color: var(--text-2); text-transform: uppercase; letter-spacing: .6px; }
+
+  .log-empty {
+    font-size: 14px; color: var(--text-3);
+    text-align: center; padding: 2rem 0;
+  }
+  .log-entry {
+    display: flex; align-items: flex-start;
+    justify-content: space-between;
+    padding: 11px 0;
+    border-bottom: 0.5px solid var(--border);
+  }
+  .log-entry:last-child { border-bottom: none; }
+  .log-left { flex: 1; min-width: 0; }
+  .log-title { font-size: 14px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .log-meta { font-size: 12px; color: var(--text-2); margin-top: 2px; }
+  .log-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 5px; }
+  .log-tag { font-size: 11px; padding: 2px 8px; border-radius: 20px; background: var(--bg); color: var(--text-2); border: 0.5px solid var(--border); }
+  .log-right { text-align: right; flex-shrink: 0; margin-left: 14px; }
+  .log-time { font-size: 15px; font-weight: 500; font-family: var(--font-mono); letter-spacing: -0.5px; }
+  .log-mode { font-size: 11px; color: var(--text-3); margin-top: 3px; display: flex; align-items: center; justify-content: flex-end; gap: 4px; }
+  .mode-dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; }
+
+  .modal-backdrop {
+    position: fixed; inset: 0;
+    background: rgba(0,0,0,0.4);
+    display: flex; align-items: center; justify-content: center;
+    z-index: 100;
+  }
+  .modal {
+    background: var(--surface);
+    border: 0.5px solid var(--border-md);
+    border-radius: var(--radius-lg);
+    padding: 1.25rem;
+    width: 340px;
+    max-height: 80vh;
+    display: flex; flex-direction: column;
+  }
+  .modal h3 { font-size: 15px; font-weight: 500; margin-bottom: 1rem; }
+  .modal-list { flex: 1; overflow-y: auto; margin-bottom: 1rem; }
+  .modal-item {
+    display: flex; align-items: center;
+    justify-content: space-between;
+    padding: 8px 0;
+    border-bottom: 0.5px solid var(--border);
+  }
+  .modal-item:last-child { border-bottom: none; }
+  .modal-item span { font-size: 14px; }
+  .modal-item button {
+    background: none; border: none; cursor: pointer;
+    color: var(--text-3); font-size: 16px;
+    display: flex; align-items: center;
+  }
+  .modal-item button:hover { color: var(--danger-tx); }
+  .modal-add { display: flex; gap: 8px; margin-bottom: .75rem; }
+  .modal-add input {
+    flex: 1; font-size: 14px; font-family: var(--font);
+    padding: 8px 10px;
+    border: 0.5px solid var(--border-md);
+    border-radius: var(--radius-sm);
+    background: var(--surface); color: var(--text);
+  }
+  .modal-add input:focus { outline: none; box-shadow: 0 0 0 2px var(--border-md); }
+  .modal-add button {
+    padding: 8px 14px; font-size: 13px; font-family: var(--font);
+    border: 0.5px solid var(--border-md);
+    border-radius: var(--radius-sm);
+    background: var(--bg); color: var(--text); cursor: pointer;
+    white-space: nowrap;
+  }
+  .modal-add button:hover { background: var(--border); }
+  .modal-close {
+    width: 100%; padding: 10px; font-size: 14px; font-family: var(--font);
+    border: 0.5px solid var(--border-md);
+    border-radius: var(--radius-sm);
+    background: transparent; color: var(--text-2); cursor: pointer;
+  }
+  .modal-close:hover { background: var(--bg); }
+
+  .alert-banner {
+    position: fixed; top: 1.25rem; left: 50%;
+    transform: translateX(-50%);
+    background: var(--surface);
+    border: 0.5px solid var(--border-md);
+    border-radius: var(--radius-md);
+    padding: 14px 18px;
+    z-index: 200;
+    display: flex; align-items: center; gap: 12px;
+    min-width: 280px; max-width: 420px;
+    box-shadow: 0 4px 24px rgba(0,0,0,0.10);
+  }
+  .alert-text strong { font-size: 14px; font-weight: 500; display: block; }
+  .alert-text span { font-size: 12px; color: var(--text-2); }
+  .alert-dismiss {
+    background: none; border: none; cursor: pointer;
+    font-size: 18px; color: var(--text-3);
+    display: flex; align-items: center; margin-left: auto;
+  }
+  .alert-dismiss:hover { color: var(--text); }
+</style>
+</head>
+<body>
+
+<div class="app">
+
+  <div class="app-header">
+    <span class="dot" id="status-dot"></span>
+    <h1>Focus Timer</h1>
+  </div>
+
+  <div class="mode-toggle" role="group" aria-label="Timer mode">
+    <button class="mode-btn active" id="btn-track" onclick="setMode('track')">
+      <i class="ti ti-trending-up" aria-hidden="true"></i> Track only
+    </button>
+    <button class="mode-btn" id="btn-both" onclick="setMode('both')">
+      <i class="ti ti-refresh" aria-hidden="true"></i> Track + timer
+    </button>
+    <button class="mode-btn" id="btn-timer" onclick="setMode('timer')">
+      <i class="ti ti-hourglass" aria-hidden="true"></i> Timer only
+    </button>
+  </div>
+
+  <div class="timer-face">
+    <div class="timer-ring">
+      <svg class="ring-svg" id="ring-svg" width="220" height="220" viewBox="0 0 220 220" aria-hidden="true">
+        <circle cx="110" cy="110" r="96" fill="none" stroke="rgba(128,128,128,0.12)" stroke-width="5"/>
+        <circle cx="110" cy="110" r="96" fill="none" stroke="#1D9E75" stroke-width="5"
+          id="ring-progress"
+          stroke-dasharray="603.2" stroke-dashoffset="603.2"
+          stroke-linecap="round"
+          transform="rotate(-90 110 110)"
+          style="transition: stroke-dashoffset 1s linear, stroke .3s ease"/>
+      </svg>
+      <div class="timer-display">
+        <div class="timer-main" id="display-main">00:00</div>
+        <div class="timer-sub" id="display-sub" style="display:none"></div>
+        <div class="timer-lbl" id="display-label"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="countdown-row" id="countdown-row" style="display:none">
+    <label for="cd-input">Duration</label>
+    <input type="number" class="countdown-input" id="cd-input" value="25" min="1" max="999" aria-label="Countdown minutes"/>
+    <span style="font-size:13px;color:var(--text-2)">min</span>
+  </div>
+
+  <div class="controls">
+    <button class="btn-start" id="btn-start" onclick="toggleTimer()">
+      <i class="ti ti-player-play" id="start-icon" aria-hidden="true"></i>
+      <span id="start-label">Start</span>
+    </button>
+    <button class="btn-icon" onclick="resetTimer()" aria-label="Reset">
+      <i class="ti ti-refresh" aria-hidden="true"></i>
+    </button>
+  </div>
+
+  <div class="card">
+    <div class="label-row">
+      <div class="field-group">
+        <label for="sel-area">Area</label>
+        <select id="sel-area"><option value="">— none —</option></select>
+      </div>
+      <div class="field-group">
+        <label for="sel-project">Project</label>
+        <select id="sel-project"><option value="">— none —</option></select>
+      </div>
+    </div>
+    <div class="label-row full">
+      <div class="field-group">
+        <label for="inp-title">Session title</label>
+        <input type="text" id="inp-title" placeholder="What are you working on?"/>
+      </div>
+    </div>
+    <div class="field-group" style="margin-top:10px">
+      <label>Tags</label>
+      <div class="tags-row" id="tags-row">
+        <input class="tag-add-input" id="tag-input" placeholder="+ add tag" onkeydown="tagKeydown(event)"/>
+      </div>
+    </div>
+    <div class="manage-row">
+      <button class="text-btn" onclick="openModal('area')">manage areas</button>
+      <button class="text-btn" onclick="openModal('project')">manage projects</button>
+    </div>
+  </div>
+
+  <div class="divider"></div>
+
+  <div class="section-header">
+    <h2>Session log</h2>
+    <button class="text-btn" id="clear-log-btn" onclick="clearLog()" style="display:none">clear log</button>
+  </div>
+  <div id="log-section">
+    <div class="log-empty" id="log-empty">No sessions yet. Start the timer to begin tracking.</div>
+  </div>
+
+</div>
+
+<div id="modal-container"></div>
+<div id="alert-container"></div>
+
+<script>
+const CIRC = 2 * Math.PI * 96;
+
+const MODE_COLORS = {
+  track: { ring: '#1D9E75', ringDone: '#1D9E75' },
+  both:  { ring: '#534AB7', ringDone: '#1D9E75' },
+  timer: { ring: '#BA7517', ringDone: '#BA7517' }
+};
+const MODE_LABELS = { track: 'track only', both: 'track + timer', timer: 'timer only' };
+
+let mode = 'track';
+let running = false;
+let elapsed = 0;
+let countdownSec = 25 * 60;
+let cdRemaining = 25 * 60;
+let cdFired = false;
+let intervalId = null;
+let sessionStart = null;
+let activeTags = [];
+let areas = [];
+let projects = [];
+let sessionLog = [];
+let audioCtx = null;
+
+function loadData() {
+  try {
+    areas = JSON.parse(localStorage.getItem('ft_areas') || 'null') || ['Work', 'Personal', 'MAF', 'Opus'];
+    projects = JSON.parse(localStorage.getItem('ft_projects') || 'null') || ['Inbox', 'Writing', 'Admin'];
+    sessionLog = JSON.parse(localStorage.getItem('ft_log') || '[]');
+  } catch(e) {
+    areas = ['Work', 'Personal', 'MAF', 'Opus'];
+    projects = ['Inbox', 'Writing', 'Admin'];
+    sessionLog = [];
+  }
+  renderSelects();
+  renderLog();
+}
+
+function saveAreas()    { localStorage.setItem('ft_areas',    JSON.stringify(areas)); }
+function saveProjects() { localStorage.setItem('ft_projects', JSON.stringify(projects)); }
+function saveLog()      { localStorage.setItem('ft_log',      JSON.stringify(sessionLog)); }
+
+function renderSelects() {
+  const aEl = document.getElementById('sel-area');
+  const pEl = document.getElementById('sel-project');
+  const aV = aEl.value, pV = pEl.value;
+  aEl.innerHTML = '<option value="">— none —</option>' + areas.map(a => `<option value="${a}">${a}</option>`).join('');
+  pEl.innerHTML = '<option value="">— none —</option>' + projects.map(p => `<option value="${p}">${p}</option>`).join('');
+  if (aV) aEl.value = aV;
+  if (pV) pEl.value = pV;
+}
+
+function setMode(m) {
+  if (running) return;
+  mode = m;
+  ['track','both','timer'].forEach(x => document.getElementById('btn-'+x).classList.toggle('active', x === m));
+  document.getElementById('countdown-row').style.display = (m === 'both' || m === 'timer') ? 'flex' : 'none';
+  resetTimer();
+}
+
+function fmtTime(sec) {
+  const h = Math.floor(sec / 3600);
+  const m = Math.floor((sec % 3600) / 60);
+  const s = sec % 60;
+  if (h > 0) return `${h}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+  return `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+}
+
+function updateDisplay() {
+  const main  = document.getElementById('display-main');
+  const sub   = document.getElementById('display-sub');
+  const lbl   = document.getElementById('display-label');
+  const ring  = document.getElementById('ring-progress');
+  const colors = MODE_COLORS[mode];
+
+  if (mode === 'track') {
+    main.textContent = fmtTime(elapsed);
+    sub.style.display = 'none';
+    ring.style.stroke = colors.ring;
+    ring.setAttribute('stroke-dashoffset', CIRC * (1 - Math.min(elapsed / 3600, 1)));
+    lbl.textContent = running ? 'tracking' : '';
+
+  } else if (mode === 'both') {
+    main.textContent = fmtTime(elapsed);
+    sub.style.display = 'block';
+    if (cdFired) {
+      sub.textContent = '+' + fmtTime(elapsed - countdownSec);
+      sub.style.color = colors.ringDone;
+      ring.style.stroke = colors.ringDone;
+      ring.setAttribute('stroke-dashoffset', '0');
+      lbl.textContent = running ? 'timer done · still tracking' : '';
+    } else {
+      sub.textContent = fmtTime(cdRemaining) + ' left';
+      sub.style.color = 'var(--text-2)';
+      ring.style.stroke = colors.ring;
+      ring.setAttribute('stroke-dashoffset', CIRC * (1 - (1 - cdRemaining / countdownSec)));
+      lbl.textContent = running ? 'tracking + timer' : '';
+    }
+
+  } else {
+    main.textContent = fmtTime(cdRemaining);
+    sub.style.display = 'none';
+    if (cdFired) {
+      ring.style.stroke = colors.ringDone;
+      ring.setAttribute('stroke-dashoffset', '0');
+      lbl.textContent = 'done';
+    } else {
+      ring.style.stroke = colors.ring;
+      ring.setAttribute('stroke-dashoffset', CIRC * (cdRemaining / countdownSec));
+      lbl.textContent = running ? 'counting down' : '';
+    }
+  }
+}
+
+function tick() {
+  if (mode !== 'timer') elapsed++;
+  if ((mode === 'both' || mode === 'timer') && !cdFired) {
+    cdRemaining = Math.max(0, cdRemaining - 1);
+    if (cdRemaining === 0) {
+      cdFired = true;
+      fireAlert();
+      if (mode === 'timer') stopTimer(false);
+    }
+  }
+  updateDisplay();
+}
+
+function toggleTimer() { running ? stopTimer(true) : startTimer(); }
+
+function startTimer() {
+  if (running) return;
+  if (mode !== 'track') {
+    const mins = parseInt(document.getElementById('cd-input').value) || 25;
+    countdownSec = mins * 60;
+    cdRemaining  = countdownSec;
+    cdFired = false;
+  }
+  running = true;
+  if (mode !== 'timer') elapsed = 0;
+  sessionStart = new Date();
+  intervalId = setInterval(tick, 1000);
+
+  document.getElementById('btn-start').classList.add('running');
+  document.getElementById('start-icon').className = 'ti ti-player-stop';
+  document.getElementById('start-label').textContent = 'Stop';
+  document.getElementById('cd-input').disabled = true;
+  document.getElementById('status-dot').classList.add('running');
+  updateDisplay();
+}
+
+function stopTimer(logIt) {
+  if (!running) return;
+  running = false;
+  clearInterval(intervalId); intervalId = null;
+  document.getElementById('btn-start').classList.remove('running');
+  document.getElementById('start-icon').className = 'ti ti-player-play';
+  document.getElementById('start-label').textContent = 'Start';
+  document.getElementById('cd-input').disabled = false;
+  document.getElementById('status-dot').classList.remove('running');
+  if (logIt && mode !== 'timer' && elapsed > 0) logSession();
+  updateDisplay();
+}
+
+function resetTimer() {
+  stopTimer(false);
+  elapsed = 0;
+  const mins = parseInt(document.getElementById('cd-input').value) || 25;
+  countdownSec = mins * 60;
+  cdRemaining  = countdownSec;
+  cdFired = false;
+  updateDisplay();
+}
+
+function logSession() {
+  const title   = document.getElementById('inp-title').value.trim() || 'Untitled session';
+  const area    = document.getElementById('sel-area').value;
+  const project = document.getElementById('sel-project').value;
+  const entry = {
+    id: Date.now(), title, area, project,
+    tags: [...activeTags], mode, elapsed,
+    start: sessionStart ? sessionStart.toISOString() : null,
+    end: new Date().toISOString()
+  };
+  sessionLog.unshift(entry);
+  if (sessionLog.length > 500) sessionLog.pop();
+  saveLog();
+  renderLog();
+}
+
+function renderLog() {
+  const container = document.getElementById('log-section');
+  const empty     = document.getElementById('log-empty');
+  const clearBtn  = document.getElementById('clear-log-btn');
+  container.querySelectorAll('.log-entry').forEach(e => e.remove());
+  if (sessionLog.length === 0) {
+    empty.style.display = 'block';
+    clearBtn.style.display = 'none';
+    return;
+  }
+  empty.style.display = 'none';
+  clearBtn.style.display = 'block';
+  sessionLog.forEach(entry => {
+    const div = document.createElement('div');
+    div.className = 'log-entry';
+    const meta = [entry.area, entry.project].filter(Boolean).join(' · ');
+    const timeStr = entry.start
+      ? new Date(entry.start).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'})
+      : '';
+    const dotColor = MODE_COLORS[entry.mode]?.ring || '#888';
+    div.innerHTML = `
+      <div class="log-left">
+        <div class="log-title">${entry.title}</div>
+        <div class="log-meta">${[meta, timeStr].filter(Boolean).join(' · ')}</div>
+        ${entry.tags.length ? `<div class="log-tags">${entry.tags.map(t => `<span class="log-tag">${t}</span>`).join('')}</div>` : ''}
+      </div>
+      <div class="log-right">
+        <div class="log-time">${fmtTime(entry.elapsed)}</div>
+        <div class="log-mode">
+          <span class="mode-dot" style="background:${dotColor}"></span>
+          ${MODE_LABELS[entry.mode] || entry.mode}
+        </div>
+      </div>`;
+    container.appendChild(div);
+  });
+}
+
+function clearLog() {
+  if (!confirm('Clear all sessions from the log?')) return;
+  sessionLog = []; saveLog(); renderLog();
+}
+
+function tagKeydown(e) {
+  if (e.key === 'Enter' || e.key === ',') {
+    e.preventDefault();
+    const val = e.target.value.trim().replace(/,/g, '');
+    if (val && !activeTags.includes(val)) { activeTags.push(val); renderTags(); }
+    e.target.value = '';
+  }
+}
+function removeTag(tag) {
+  activeTags = activeTags.filter(t => t !== tag); renderTags();
+}
+function renderTags() {
+  const row = document.getElementById('tags-row');
+  row.querySelectorAll('.tag-pill').forEach(e => e.remove());
+  const input = document.getElementById('tag-input');
+  activeTags.forEach(tag => {
+    const pill = document.createElement('span');
+    pill.className = 'tag-pill';
+    pill.innerHTML = `${tag}<button onclick="removeTag('${tag}')" aria-label="Remove ${tag}"><i class="ti ti-x" style="font-size:11px" aria-hidden="true"></i></button>`;
+    row.insertBefore(pill, input);
+  });
+}
+
+let modalType = null;
+function openModal(type) {
+  modalType = type;
+  const label = type === 'area' ? 'Area' : 'Project';
+  const container = document.getElementById('modal-container');
+  container.innerHTML = `
+    <div class="modal-backdrop" id="modal-backdrop" onclick="if(event.target===this)closeModal()">
+      <div class="modal">
+        <h3>Manage ${label}s</h3>
+        <div class="modal-add">
+          <input type="text" id="modal-inp" placeholder="New ${label.toLowerCase()}..." onkeydown="if(event.key==='Enter')addModalItem()"/>
+          <button onclick="addModalItem()">Add</button>
+        </div>
+        <div class="modal-list" id="modal-list"></div>
+        <button class="modal-close" onclick="closeModal()">Done</button>
+      </div>
+    </div>`;
+  renderModalList();
+  document.getElementById('modal-inp').focus();
+}
+
+function renderModalList() {
+  const list = modalType === 'area' ? areas : projects;
+  const container = document.getElementById('modal-list');
+  container.innerHTML = list.length
+    ? list.map((item, i) => `
+        <div class="modal-item">
+          <span>${item}</span>
+          <button onclick="removeModalItem(${i})" aria-label="Remove ${item}"><i class="ti ti-trash" aria-hidden="true"></i></button>
+        </div>`).join('')
+    : '<p style="font-size:13px;color:var(--text-3);text-align:center;padding:1rem 0">None yet</p>';
+}
+
+function addModalItem() {
+  const val = document.getElementById('modal-inp').value.trim();
+  if (!val) return;
+  if (modalType === 'area') { areas.push(val); saveAreas(); }
+  else { projects.push(val); saveProjects(); }
+  document.getElementById('modal-inp').value = '';
+  renderSelects(); renderModalList();
+}
+function removeModalItem(i) {
+  if (modalType === 'area') { areas.splice(i, 1); saveAreas(); }
+  else { projects.splice(i, 1); saveProjects(); }
+  renderSelects(); renderModalList();
+}
+function closeModal() {
+  document.getElementById('modal-container').innerHTML = '';
+  modalType = null;
+}
+
+function fireAlert() {
+  showAlertBanner();
+  playChime();
+  if ('Notification' in window) {
+    if (Notification.permission === 'granted') {
+      new Notification('Timer done', {
+        body: mode === 'both' ? 'Still tracking — stop when ready.' : 'Countdown complete.'
+      });
+    } else if (Notification.permission !== 'denied') {
+      Notification.requestPermission().then(p => {
+        if (p === 'granted') new Notification('Timer done', { body: 'Countdown complete.' });
+      });
+    }
+  }
+}
+
+function showAlertBanner() {
+  const accentColor = MODE_COLORS[mode].ringDone;
+  const div = document.createElement('div');
+  div.className = 'alert-banner';
+  div.setAttribute('role', 'alert');
+  div.innerHTML = `
+    <i class="ti ti-bell-ringing" aria-hidden="true" style="font-size:20px;color:${accentColor};flex-shrink:0"></i>
+    <div class="alert-text">
+      <strong>Timer complete</strong>
+      <span>${mode === 'both' ? "Still tracking — stop when you're ready." : 'Timer done.'}</span>
+    </div>
+    <button class="alert-dismiss" aria-label="Dismiss"><i class="ti ti-x" aria-hidden="true"></i></button>`;
+  div.querySelector('.alert-dismiss').onclick = () => div.remove();
+  const container = document.getElementById('alert-container');
+  container.innerHTML = '';
+  container.appendChild(div);
+  setTimeout(() => { if (div.parentNode) div.remove(); }, 8000);
+}
+
+function playChime() {
+  try {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    const ctx = audioCtx;
+    [[523, 0], [659, .25], [784, .5], [1047, .75]].forEach(([freq, when]) => {
+      const osc = ctx.createOscillator(), gain = ctx.createGain();
+      osc.connect(gain); gain.connect(ctx.destination);
+      osc.type = 'sine'; osc.frequency.value = freq;
+      gain.gain.setValueAtTime(0.3, ctx.currentTime + when);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + when + 0.6);
+      osc.start(ctx.currentTime + when);
+      osc.stop(ctx.currentTime + when + 0.7);
+    });
+  } catch(e) {}
+}
+
+document.getElementById('cd-input').addEventListener('change', function() {
+  if (!running) {
+    const mins = parseInt(this.value) || 25;
+    countdownSec = mins * 60;
+    cdRemaining  = countdownSec;
+    cdFired = false;
+    updateDisplay();
+  }
+});
+
+loadData();
+updateDisplay();
+</script>
+</body>
+</html>
